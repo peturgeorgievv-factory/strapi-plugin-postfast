@@ -1,0 +1,91 @@
+{
+  "kind": "collectionType",
+  "collectionName": "postfast_deliveries",
+  "info": {
+    "singularName": "delivery",
+    "pluralName": "deliveries",
+    "displayName": "PostFast delivery",
+    "description": "What the PostFast plugin sent for one entry, and what became of each post."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "claimKey": {
+      "type": "string",
+      "required": true,
+      "configurable": false
+    },
+    "targetUid": {
+      "type": "string",
+      "required": true,
+      "configurable": false
+    },
+    "targetDocumentId": {
+      "type": "string",
+      "required": true,
+      "configurable": false
+    },
+    "targetLocale": {
+      "type": "string",
+      "configurable": false
+    },
+    "source": {
+      "type": "enumeration",
+      "enum": ["publish", "manual"],
+      "required": true,
+      "configurable": false
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": ["sending", "sent", "partial", "failed"],
+      "required": true,
+      "configurable": false
+    },
+    "mode": {
+      "type": "enumeration",
+      "enum": ["approval", "auto"],
+      "configurable": false
+    },
+    "content": {
+      "type": "text",
+      "configurable": false
+    },
+    "url": {
+      "type": "text",
+      "configurable": false
+    },
+    "mediaName": {
+      "type": "string",
+      "configurable": false
+    },
+    "scheduledAt": {
+      "type": "datetime",
+      "configurable": false
+    },
+    "posts": {
+      "type": "json",
+      "configurable": false
+    },
+    "error": {
+      "type": "text",
+      "configurable": false
+    },
+    "statusCheckedAt": {
+      "type": "datetime",
+      "configurable": false
+    },
+    "requestedById": {
+      "type": "integer",
+      "configurable": false
+    }
+  }
+}
