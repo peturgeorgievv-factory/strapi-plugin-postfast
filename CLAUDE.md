@@ -66,6 +66,6 @@ PostFast REST API (`pf-api-key`).
 
 npm's Trusted Publisher for the package (owner `peturgeorgievv-factory`, repository
 `strapi-plugin-postfast`, workflow `release.yml`) allows stage publish only, and the package
-requires 2FA and disallows tokens: no version goes live without a maintainer's 2FA.
+requires 2FA and disallows tokens that bypass it: no version goes live without a maintainer's 2FA.
 
 Never commit with AI attribution or `Co-Authored-By` trailers.
