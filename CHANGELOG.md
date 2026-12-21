@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- No change to the plugin since 1.0.0.
+
 ## 1.0.0
 
 First release, for Strapi 5.

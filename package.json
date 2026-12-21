@@ -1,6 +1,6 @@
 {
   "name": "strapi-plugin-postfast",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Share entries on X, LinkedIn, Instagram, Facebook, TikTok and more when you publish them, through PostFast.",
   "keywords": [
     "strapi",
