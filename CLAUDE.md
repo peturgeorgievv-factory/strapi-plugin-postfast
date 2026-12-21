@@ -58,11 +58,14 @@ PostFast REST API (`pf-api-key`).
 ## Release
 
 1. Update `CHANGELOG.md` and the version in `package.json`, commit.
-2. `git tag vX.Y.Z && git push origin main vX.Y.Z`. `release.yml` checks, builds and publishes to
-   npm with trusted publishing (OIDC, provenance), then creates the GitHub Release.
-3. The first version only: npm allows a trusted publisher once the package exists, so 1.0.0 is
-   published by hand (`npm publish` from a clean checkout of the tag, after `npm ci`, the tests and
-   `npm run build`), then the Trusted Publisher is set on npmjs.com (owner
-   `peturgeorgievv-factory`, repository `strapi-plugin-postfast`, workflow `release.yml`).
+2. `git tag vX.Y.Z && git push origin main vX.Y.Z`. `release.yml` installs, checks and packs the
+   package in one job, stages the tarball on npm from a second job that runs no dependency code
+   (trusted publishing, OIDC, with provenance), then creates the GitHub Release.
+3. Approve the staged version on npmjs.com (Staged Packages, with 2FA). It is not public before
+   that.
+
+npm's Trusted Publisher for the package (owner `peturgeorgievv-factory`, repository
+`strapi-plugin-postfast`, workflow `release.yml`) allows stage publish only, and the package
+requires 2FA and disallows tokens: no version goes live without a maintainer's 2FA.
 
 Never commit with AI attribution or `Co-Authored-By` trailers.

@@ -1,12 +1,14 @@
 name: Release
 
-# Pushing a vX.Y.Z tag is the publish button: bump the version and the changelog, commit, then
+# Pushing a vX.Y.Z tag is the release button: bump the version and the changelog, commit, then
 # `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 #
-# npm publishing uses trusted publishing (OIDC), so CI holds no npm token. It needs the npmjs
-# Trusted Publisher set on the package: owner peturgeorgievv-factory, repository
-# strapi-plugin-postfast, workflow release.yml. npm only allows that once the package exists, so
-# the very first version is published by hand (see CLAUDE.md).
+# The build job installs, checks and packs the package, without publish rights. The publish job
+# runs no dependency code: it stages the packed tarball on npm through trusted publishing (OIDC,
+# with provenance), so CI holds no npm token. The version goes live only when a maintainer
+# approves it on npmjs.com with 2FA. npm's Trusted Publisher for the package (owner
+# peturgeorgievv-factory, repository strapi-plugin-postfast, workflow release.yml) allows stage
+# publish only.
 
 on:
   push:
@@ -17,52 +19,91 @@ concurrency: ${{ github.workflow }}-${{ github.ref }}
 permissions: {}
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      id-token: write # npm trusted publishing and provenance
-      contents: write # the GitHub Release
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-        # No registry-url: an .npmrc with NODE_AUTH_TOKEN would push npm onto the token path.
-
-      - name: Update npm (trusted publishing needs 11.5.1 or later)
-        run: npm install -g npm@latest
 
       - run: npm ci
 
       - name: The tag must match package.json
+        id: version
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
             echo "Tag ${GITHUB_REF_NAME} does not match package.json ${VERSION}"
             exit 1
           fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - run: npm run verify
       - run: npm audit --omit=dev
+      - run: npm pack
 
-      # Skips a version npm already has, so "Re-run failed jobs" carries on after a later step fails.
-      - name: Publish to npm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: strapi-plugin-postfast-${{ steps.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # trusted publishing and provenance
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+        # No registry-url: an .npmrc with NODE_AUTH_TOKEN would push npm onto the token path.
+
+      # Staged publishing needs npm 11.15.0 or later; a fixed version keeps this job predictable.
+      - run: npm install -g npm@11.21.3
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+
+      # Skips a version npm already has, so a re-run carries on to the GitHub Release.
+      - name: Stage on npm
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          if [ "$(npm view "strapi-plugin-postfast@${GITHUB_REF_NAME#v}" version 2>/dev/null)" = "${GITHUB_REF_NAME#v}" ]; then
-            echo "strapi-plugin-postfast@${GITHUB_REF_NAME#v} is already on npm, skipping"
+          if [ "$(npm view "strapi-plugin-postfast@${VERSION}" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "strapi-plugin-postfast@${VERSION} is already on npm, skipping"
           else
-            npm publish --provenance --access public
+            npm stage publish "./strapi-plugin-postfast-${VERSION}.tgz" --provenance --access public
           fi
+
+  github-release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the GitHub Release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          awk -v v="## ${VERSION}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/release-notes.md
+          awk -v v="## ${VERSION}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --title "$VERSION" --notes-file /tmp/release-notes.md
+            gh release create "$GITHUB_REF_NAME" --title "$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
